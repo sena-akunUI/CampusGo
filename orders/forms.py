@@ -5,7 +5,11 @@ from .models import Listing
 
 class ListingForm(forms.ModelForm):
     fee = forms.DecimalField(
-        label="Upah / fee (Rp)", min_value=0, max_digits=10, decimal_places=2
+        label="Upah / fee (Rp)",
+        min_value=1,
+        max_digits=10,
+        decimal_places=2,
+        error_messages={"min_value": "Upah minimal Rp1."},
     )
 
     class Meta:

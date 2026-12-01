@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load humanize %}
 {% block title %}Papan{% endblock %}
 {% block content %}
 <h1>Papan CampusGO</h1>
@@ -36,7 +37,7 @@
       <tr>
         <td>{{ l.origin }} &rarr; {{ l.destination }}</td>
         <td>{{ l.description }}</td>
-        <td>Rp {{ l.fee }}</td>
+        <td>Rp {{ l.fee|floatformat:0|intcomma }}</td>
         <td>{{ l.creator }}</td>
         <td>{{ l.created_at|date:"d M Y H:i" }}</td>
         <td>

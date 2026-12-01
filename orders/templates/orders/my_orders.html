@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load humanize %}
 {% block title %}My Order{% endblock %}
 {% block content %}
 <h1>My Order</h1>
@@ -23,7 +24,7 @@
           <td>{% if o.requester == request.user %}Pemesan{% else %}Penyedia{% endif %}</td>
           <td>{{ o.listing.origin }} &rarr; {{ o.listing.destination }}</td>
           <td>{{ o.listing.get_type_display }}</td>
-          <td>Rp {{ o.amount }}</td>
+          <td>Rp {{ o.amount|floatformat:0|intcomma }}</td>
           <td><span class="badge bg-slate-100 text-slate-800">{{ o.get_status_display }}</span></td>
           <td>{{ o.created_at|date:"d M Y H:i" }}</td>
           <td>
