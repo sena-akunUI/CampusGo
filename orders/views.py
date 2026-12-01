@@ -1,9 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+
+from payments.services import InsufficientBalance, hold_funds, refund_funds, release_funds
 
 from .forms import ListingForm
 from .models import Listing, Order
@@ -60,7 +63,7 @@ def listing_create(request):
 @login_required
 @require_POST
 def listing_take(request, pk):
-    """Ambil postingan Request, atau titip pada slot Jastip -> buat Order."""
+    """Ambil postingan Request, atau titip pada slot Jastip -> buat Order + tahan dana."""
     listing = get_object_or_404(Listing, pk=pk, status=Listing.Status.OPEN)
     if listing.creator == request.user:
         messages.error(request, "Kamu tidak bisa mengambil postinganmu sendiri.")
@@ -73,21 +76,30 @@ def listing_take(request, pk):
         # Pembuat postingan = penyedia (jastip); yang menitip = pemesan.
         requester, provider = request.user, listing.creator
 
-    Order.objects.create(
-        listing=listing,
-        requester=requester,
-        provider=provider,
-        amount=listing.fee,
-        status=Order.Status.ACCEPTED,
-    )
-    # TODO (escrow, nunggu fungsi dari Tito): tahan dana pemesan di sini.
+    try:
+        with transaction.atomic():
+            order = Order.objects.create(
+                listing=listing,
+                requester=requester,
+                provider=provider,
+                amount=listing.fee,
+                status=Order.Status.ACCEPTED,
+            )
+            hold_funds(order)  # escrow: saldo pemesan ditahan
+    except InsufficientBalance:
+        if requester == request.user:
+            text = "Saldo kamu tidak cukup untuk menahan upah. Top-up dulu di menu Top-up saldo."
+        else:
+            text = "Pemesan belum punya saldo yang cukup untuk postingan ini."
+        messages.error(request, text)
+        return redirect("orders:listing_list")
 
     # Request cuma bisa diambil satu orang; slot Jastip tetap terbuka.
     if listing.type == Listing.Type.REQUEST:
         listing.status = Listing.Status.CLOSED
         listing.save(update_fields=["status"])
 
-    messages.success(request, "Pesanan dibuat. Pantau di My Order.")
+    messages.success(request, "Pesanan dibuat dan dana ditahan. Pantau di My Order.")
     return redirect("orders:my_orders")
 
 
@@ -100,33 +112,35 @@ def order_action(request, pk, action):
     if user not in (order.requester, order.provider):
         raise PermissionDenied
 
-    if (
-        action == "mulai"
-        and user == order.provider
-        and order.status == Order.Status.ACCEPTED
-    ):
-        order.status = Order.Status.ON_DELIVERY
-        text = "Pesanan dalam perjalanan."
-    elif (
-        action == "selesai"
-        and user == order.requester
-        and order.status == Order.Status.ON_DELIVERY
-    ):
-        order.status = Order.Status.COMPLETED
-        text = "Pesanan selesai."
-        # TODO (escrow, nunggu fungsi dari Tito): teruskan dana ke penyedia di sini.
-    elif action == "batal" and order.status in (
-        Order.Status.PENDING,
-        Order.Status.ACCEPTED,
-    ):
-        order.status = Order.Status.CANCELLED
-        text = "Pesanan dibatalkan."
-        # TODO (escrow, nunggu fungsi dari Tito): kembalikan dana ke pemesan di sini.
-    else:
-        messages.error(request, "Aksi tidak bisa dilakukan untuk pesanan ini.")
-        return redirect("orders:my_orders")
+    with transaction.atomic():
+        if (
+            action == "mulai"
+            and user == order.provider
+            and order.status == Order.Status.ACCEPTED
+        ):
+            order.status = Order.Status.ON_DELIVERY
+            text = "Pesanan dalam perjalanan."
+        elif (
+            action == "selesai"
+            and user == order.requester
+            and order.status == Order.Status.ON_DELIVERY
+        ):
+            order.status = Order.Status.COMPLETED
+            release_funds(order)  # escrow: dana diteruskan ke penyedia
+            text = "Pesanan selesai. Dana diteruskan ke penyedia."
+        elif action == "batal" and order.status in (
+            Order.Status.PENDING,
+            Order.Status.ACCEPTED,
+        ):
+            order.status = Order.Status.CANCELLED
+            refund_funds(order)  # escrow: dana kembali ke pemesan
+            text = "Pesanan dibatalkan. Dana dikembalikan ke pemesan."
+        else:
+            messages.error(request, "Aksi tidak bisa dilakukan untuk pesanan ini.")
+            return redirect("orders:my_orders")
 
-    order.save(update_fields=["status", "updated_at"])
+        order.save(update_fields=["status", "updated_at"])
+
     messages.success(request, text)
     return redirect("orders:my_orders")
 
