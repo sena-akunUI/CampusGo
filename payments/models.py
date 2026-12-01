@@ -23,6 +23,7 @@ class TopUpRequest(models.Model):
     def __str__(self):
         return f"TopUp {self.user} - Rp{self.amount} ({self.status})"
 
+
 class Transaction(models.Model):
     class Type(models.TextChoices):
         TOPUP = "TOPUP", "Top-up"
@@ -33,6 +34,13 @@ class Transaction(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
+        related_name="transactions",
+    )
+    order = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="transactions",
     )
     type = models.CharField(max_length=10, choices=Type.choices)
