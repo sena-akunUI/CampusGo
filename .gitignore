@@ -15,3 +15,5 @@ __pycache__/
 .idea/
 # Upload user (bukti transfer)
 media/
+# Hasil collectstatic
+staticfiles/

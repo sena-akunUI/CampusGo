@@ -10,22 +10,40 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
+import urllib.parse
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Variabel lingkungan lokal (opsional) dari file .env. Di Vercel, isi lewat
+# Project Settings > Environment Variables.
+load_dotenv(BASE_DIR / '.env')
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+# Vercel otomatis mengisi VERCEL=1. Di laptop variabel ini tidak ada.
+ON_VERCEL = os.environ.get('VERCEL') == '1'
+
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-fc7gs^^4ly1s_)m-x64rf%&vq58=b^@j156z=0q90b4++c54d8'
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-fc7gs^^4ly1s_)m-x64rf%&vq58=b^@j156z=0q90b4++c54d8',
+)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Lokal: DEBUG aktif. Vercel: mati, kecuali env DEBUG=1 diisi untuk debugging.
+DEBUG = os.environ.get('DEBUG', '0' if ON_VERCEL else '1') == '1'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.vercel.app']
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
+
+if ON_VERCEL:
+    # Vercel meneruskan request lewat proxy HTTPS.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # Application definition
@@ -77,12 +95,33 @@ WSGI_APPLICATION = 'CampusGo.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Ada DATABASE_URL (Vercel/Neon) -> PostgreSQL. Tidak ada -> SQLite lokal.
+DATABASE_URL = os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL')
+if DATABASE_URL:
+    _db = urllib.parse.urlparse(DATABASE_URL)
+    _options = dict(urllib.parse.parse_qsl(_db.query))
+    _options.setdefault('sslmode', 'require')
+    _options.pop('channel_binding', None)  # tidak didukung semua versi libpq
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _db.path.lstrip('/'),
+            'USER': urllib.parse.unquote(_db.username or ''),
+            'PASSWORD': urllib.parse.unquote(_db.password or ''),
+            'HOST': _db.hostname,
+            'PORT': _db.port or 5432,
+            'OPTIONS': _options,
+            'CONN_MAX_AGE': 60,
+            'CONN_HEALTH_CHECKS': True,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -120,6 +159,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+# Wajib untuk Vercel: collectstatic dijalankan otomatis saat build, lalu
+# file disajikan dari CDN Vercel. Lokal (runserver + DEBUG) tetap seperti biasa.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -135,3 +177,7 @@ LOGOUT_REDIRECT_URL = 'users:login'
 # Upload file (bukti transfer top-up)
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+if ON_VERCEL:
+    # Disk Vercel hanya bisa ditulis di /tmp, dan isinya hilang sewaktu-waktu.
+    # Cukup supaya upload bukti top-up tidak error saat demo.
+    MEDIA_ROOT = Path('/tmp/media')
