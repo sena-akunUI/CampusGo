@@ -30,6 +30,7 @@
       <th>Deskripsi</th>
       <th>Upah</th>
       <th>Dibuat oleh</th>
+      {% if mode == "JASTIP" %}<th>Rating</th>{% endif %}
       <th>Waktu</th>
       <th>Aksi</th>
     </tr>
@@ -39,6 +40,15 @@
         <td>{{ l.description }}</td>
         <td>Rp {{ l.fee|floatformat:0|intcomma }}</td>
         <td>{{ l.creator }}</td>
+        {% if mode == "JASTIP" %}
+          <td>
+            {% if l.n_reviews %}
+              &#9733; {{ l.avg_rating|floatformat:1 }} ({{ l.n_reviews }})
+            {% else %}
+              <span class="text-slate-500">Belum ada ulasan</span>
+            {% endif %}
+          </td>
+        {% endif %}
         <td>{{ l.created_at|date:"d M Y H:i" }}</td>
         <td>
           {% if l.creator == request.user %}

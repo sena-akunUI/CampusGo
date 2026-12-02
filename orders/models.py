@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -79,3 +80,29 @@ class Order(models.Model):
             and self.estimated_arrival is not None
             and timezone.now() > self.estimated_arrival
         )
+
+
+class Review(models.Model):
+    """Ulasan pemesan untuk penyedia setelah pesanan selesai (satu per pesanan)."""
+
+    order = models.OneToOneField(
+        Order, on_delete=models.CASCADE, related_name="review"
+    )
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reviews_given",
+    )
+    reviewee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reviews_received",
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    comment = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Ulasan pesanan #{self.order_id}: {self.rating}/5"
