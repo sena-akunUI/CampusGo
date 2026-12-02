@@ -5,7 +5,7 @@ from django.urls import reverse
 from orders.models import Listing, Order
 from payments.services import hold_funds
 from support.models import Dispute
-from support.services import REFUND, RELEASE, resolve_dispute
+from support.services import REFUND, RELEASE, reject_dispute, resolve_dispute
 
 User = get_user_model()
 
@@ -100,3 +100,29 @@ class MediasiTests(TestCase):
         self.dispute.refresh_from_db()
         self.assertEqual(self.dispute.status, Dispute.Status.RESOLVED)
         self.assertEqual(saldo_of(self.pemesan), 10000)
+
+    def test_tolak_laporan_membuka_lagi_pesanan_dan_dana_tetap_ditahan(self):
+        self.assertEqual(reject_dispute(self.dispute), "ok")
+        self.dispute.refresh_from_db()
+        self.assertEqual(self.dispute.status, Dispute.Status.REJECTED)
+        self.assertIsNotNone(self.dispute.resolved_at)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.ON_DELIVERY)
+        # dana tidak disentuh: 10000 - 3000 yang ditahan
+        self.assertEqual(saldo_of(self.pemesan), 7000)
+        self.assertEqual(saldo_of(self.penyedia), 0)
+
+    def test_tolak_laporan_yang_sudah_diproses_dilewati(self):
+        reject_dispute(self.dispute)
+        self.assertEqual(reject_dispute(self.dispute), "diproses")
+
+    def test_tolak_satu_laporan_tidak_membuka_pesanan_jika_masih_ada_laporan_lain(self):
+        Dispute.objects.create(
+            reporter=self.penyedia,
+            order=self.order,
+            category=Dispute.Category.OTHER,
+            reason="Laporan kedua",
+        )
+        reject_dispute(self.dispute)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.DISPUTED)

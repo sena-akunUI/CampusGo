@@ -4,7 +4,7 @@ from django.contrib import admin, messages
 from django.utils import timezone
 
 from .models import Dispute
-from .services import REFUND, RELEASE, resolve_dispute
+from .services import REFUND, RELEASE, reject_dispute, resolve_dispute
 
 SKIP_LABELS = {
     "diproses": "laporan sudah diproses",
@@ -13,10 +13,9 @@ SKIP_LABELS = {
 }
 
 
-def _mediasi(modeladmin, request, queryset, outcome):
-    hasil = Counter(resolve_dispute(d, outcome) for d in queryset)
+def _lapor_hasil(modeladmin, request, hasil, kata_kerja):
     ok = hasil.pop("ok", 0)
-    text = f"{ok} laporan diselesaikan."
+    text = f"{ok} laporan {kata_kerja}."
     if hasil:
         text += " Dilewati: " + ", ".join(
             f"{n} {SKIP_LABELS[kode]}" for kode, n in hasil.items()
@@ -24,6 +23,11 @@ def _mediasi(modeladmin, request, queryset, outcome):
     modeladmin.message_user(
         request, text, messages.SUCCESS if ok else messages.WARNING
     )
+
+
+def _mediasi(modeladmin, request, queryset, outcome):
+    hasil = Counter(resolve_dispute(d, outcome) for d in queryset)
+    _lapor_hasil(modeladmin, request, hasil, "diselesaikan")
 
 
 @admin.action(description="Tandai sedang ditinjau")
@@ -40,11 +44,10 @@ def mark_resolved(modeladmin, request, queryset):
     ).update(status=Dispute.Status.RESOLVED, resolved_at=timezone.now())
 
 
-@admin.action(description="Tolak laporan")
+@admin.action(description="Tolak laporan (pesanan dilanjutkan)")
 def mark_rejected(modeladmin, request, queryset):
-    queryset.filter(
-        status__in=[Dispute.Status.OPEN, Dispute.Status.IN_REVIEW]
-    ).update(status=Dispute.Status.REJECTED, resolved_at=timezone.now())
+    hasil = Counter(reject_dispute(d) for d in queryset)
+    _lapor_hasil(modeladmin, request, hasil, "ditolak")
 
 
 @admin.action(description="Refund: kembalikan dana ke pemesan & batalkan pesanan")
