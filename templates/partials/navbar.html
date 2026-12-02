@@ -19,7 +19,7 @@
   <div class="header-inner mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
     <a href="{{ board_url|default:'/' }}" class="me-auto flex items-center gap-2 rounded-lg text-lg font-extrabold tracking-tight text-slate-900">
       <span aria-hidden="true" class="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">C</span>
-      <span>Campus<span class="text-brand-700">Go</span></span>
+      <span class="brand-text">Campus<span class="text-brand-700">Go</span></span>
     </a>
 
     <nav class="site-nav" aria-label="Navigasi utama">
@@ -39,11 +39,14 @@
           <li><a href="{{ disputes_url }}" class="nav-link" {% if app == 'support' %}aria-current="page"{% endif %}>Bantuan</a></li>
           {% endif %}
           {% if create_url %}
-          <li class="collapsed-only md:hidden"><a href="{{ create_url }}" class="nav-link !font-semibold !text-brand-700">+ Buat Postingan</a></li>
+          <li class="md:hidden"><a href="{{ create_url }}" class="nav-link !font-semibold !text-brand-700">+ Buat Postingan</a></li>
           {% endif %}
           {% if user.is_staff and admin_url %}
           <li><a href="{{ admin_url }}" class="nav-link !text-amber-800"><span aria-hidden="true">⚖️</span>&nbsp;Admin</a></li>
           {% endif %}
+        {% else %}
+          {# Saat sempit, "Daftar" pindah ke sini; tombol di bar disembunyikan (.wide-only). #}
+          <li class="collapsed-only"><a href="{% url 'users:register' %}" class="nav-link !font-semibold !text-brand-700" {% if url_name == 'register' %}aria-current="page"{% endif %}>Daftar akun baru</a></li>
         {% endif %}
       </ul>
     </nav>
@@ -81,7 +84,7 @@
         </div>
       {% else %}
         <a href="{% url 'users:login' %}" class="btn-ghost">Masuk</a>
-        <a href="{% url 'users:register' %}" class="btn-primary">Daftar</a>
+        <a href="{% url 'users:register' %}" class="btn-primary wide-only">Daftar</a>
       {% endif %}
     </div>
   </div>
