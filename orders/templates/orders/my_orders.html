@@ -25,13 +25,35 @@
           <td>{{ o.listing.origin }} &rarr; {{ o.listing.destination }}</td>
           <td>{{ o.listing.get_type_display }}</td>
           <td>Rp {{ o.amount|floatformat:0|intcomma }}</td>
-          <td><span class="badge bg-slate-100 text-slate-800">{{ o.get_status_display }}</span></td>
+          <td>
+            <span class="badge bg-slate-100 text-slate-800">{{ o.get_status_display }}</span>
+            {% if o.status == "ON_DELIVERY" and o.estimated_arrival %}
+              <div class="mt-1 text-sm">
+                Estimasi tiba {{ o.estimated_arrival|date:"H:i" }}
+                {% if o.is_late %}
+                  <span class="badge bg-red-100 text-red-800">Terlambat</span>
+                {% endif %}
+              </div>
+              {% if o.location_note %}
+                <div class="text-sm text-slate-600">Posisi: {{ o.location_note }}</div>
+              {% endif %}
+            {% endif %}
+          </td>
           <td>{{ o.created_at|date:"d M Y H:i" }}</td>
           <td>
             <div class="flex flex-wrap items-center gap-2">
               {% if o.provider == request.user and o.status == "ACCEPTED" %}
-                <form method="post" action="{% url 'orders:order_action' o.id 'mulai' %}">
-                  {% csrf_token %}<button type="submit" class="btn-primary">Mulai antar</button>
+                <form method="post" action="{% url 'orders:order_action' o.id 'mulai' %}" class="flex flex-wrap items-center gap-2">
+                  {% csrf_token %}
+                  <label for="eta-{{ o.id }}" class="sr-only">Estimasi tiba</label>
+                  <select id="eta-{{ o.id }}" name="eta_minutes">
+                    {% for m in eta_choices %}
+                      <option value="{{ m }}"{% if m == default_eta %} selected{% endif %}>{{ m }} menit</option>
+                    {% endfor %}
+                  </select>
+                  <label for="note-{{ o.id }}" class="sr-only">Posisi saat ini</label>
+                  <input type="text" id="note-{{ o.id }}" name="location_note" maxlength="100" placeholder="Posisi sekarang (opsional)">
+                  <button type="submit" class="btn-primary">Mulai antar</button>
                 </form>
               {% endif %}
               {% if o.requester == request.user and o.status == "ON_DELIVERY" %}

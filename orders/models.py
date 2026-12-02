@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Listing(models.Model):
@@ -61,8 +62,20 @@ class Order(models.Model):
     status = models.CharField(
         max_length=15, choices=Status.choices, default=Status.PENDING
     )
+    # Estimasi tiba, diisi penyedia saat menekan "Mulai antar".
+    estimated_arrival = models.DateTimeField(null=True, blank=True)
+    location_note = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"Order #{self.pk} ({self.get_status_display()})"
+
+    @property
+    def is_late(self):
+        """True jika masih dalam perjalanan tapi sudah lewat dari estimasi tiba."""
+        return (
+            self.status == self.Status.ON_DELIVERY
+            and self.estimated_arrival is not None
+            and timezone.now() > self.estimated_arrival
+        )

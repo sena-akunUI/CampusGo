@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from payments.services import InsufficientBalance, hold_funds, refund_funds, release_funds
@@ -18,6 +21,10 @@ ONGOING = [
     Order.Status.ON_DELIVERY,
     Order.Status.DISPUTED,
 ]
+
+# Pilihan estimasi tiba (menit) saat penyedia menekan "Mulai antar".
+ETA_CHOICES = [5, 10, 15, 30, 45, 60]
+DEFAULT_ETA = 15
 
 
 def listing_list(request):
@@ -103,6 +110,17 @@ def listing_take(request, pk):
     return redirect("orders:my_orders")
 
 
+def _baca_eta(request):
+    """Ambil estimasi (menit) dari form; nilai di luar pilihan jadi default."""
+    try:
+        menit = int(request.POST.get("eta_minutes", DEFAULT_ETA))
+    except (TypeError, ValueError):
+        menit = DEFAULT_ETA
+    if menit not in ETA_CHOICES:
+        menit = DEFAULT_ETA
+    return menit
+
+
 @login_required
 @require_POST
 def order_action(request, pk, action):
@@ -118,8 +136,11 @@ def order_action(request, pk, action):
             and user == order.provider
             and order.status == Order.Status.ACCEPTED
         ):
+            menit = _baca_eta(request)
             order.status = Order.Status.ON_DELIVERY
-            text = "Pesanan dalam perjalanan."
+            order.estimated_arrival = timezone.now() + timedelta(minutes=menit)
+            order.location_note = request.POST.get("location_note", "").strip()[:100]
+            text = f"Pesanan dalam perjalanan. Estimasi tiba {menit} menit lagi."
         elif (
             action == "selesai"
             and user == order.requester
@@ -139,7 +160,7 @@ def order_action(request, pk, action):
             messages.error(request, "Aksi tidak bisa dilakukan untuk pesanan ini.")
             return redirect("orders:my_orders")
 
-        order.save(update_fields=["status", "updated_at"])
+        order.save()
 
     messages.success(request, text)
     return redirect("orders:my_orders")
@@ -158,4 +179,8 @@ def my_orders(request):
         ("Pesanan berjalan", orders.filter(status__in=ONGOING)),
         ("Riwayat", orders.exclude(status__in=ONGOING)),
     ]
-    return render(request, "orders/my_orders.html", {"sections": sections})
+    return render(
+        request,
+        "orders/my_orders.html",
+        {"sections": sections, "eta_choices": ETA_CHOICES, "default_eta": DEFAULT_ETA},
+    )
