@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
 from orders.models import Listing, Order
 from payments.models import TopUpRequest, Transaction
@@ -120,3 +121,56 @@ class TopUpTests(TestCase):
         self.assertEqual(saldo_of(self.user), 5000)
         self.topup.refresh_from_db()
         self.assertEqual(self.topup.status, TopUpRequest.Status.REJECTED)
+
+
+class MutasiSaldoTests(TestCase):
+    """Halaman mutasi saldo: hanya menampilkan transaksi milik sendiri."""
+
+    def setUp(self):
+        self.andi = User.objects.create_user(
+            "andi", email="a@example.com", password="x", saldo=5000
+        )
+        self.budi = User.objects.create_user(
+            "budi", email="b@example.com", password="x", saldo=9000
+        )
+        Transaction.objects.create(
+            user=self.andi, type=Transaction.Type.TOPUP, amount=50000
+        )
+        Transaction.objects.create(
+            user=self.budi, type=Transaction.Type.TOPUP, amount=77000
+        )
+        self.url = reverse("payments:transaction_history")
+
+    def test_harus_login(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/akun/masuk/", response["Location"])
+
+    def test_hanya_menampilkan_transaksi_milik_sendiri(self):
+        self.client.force_login(self.andi)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "50.000")
+        self.assertNotContains(response, "77.000")
+
+    def test_menampilkan_pesanan_terkait_transaksi_hold(self):
+        listing = Listing.objects.create(
+            creator=self.budi,
+            type=Listing.Type.REQUEST,
+            origin="A",
+            destination="B",
+            description="Tes",
+            fee=3000,
+        )
+        order = Order.objects.create(
+            listing=listing,
+            requester=self.andi,
+            provider=self.budi,
+            amount=3000,
+            status=Order.Status.ACCEPTED,
+        )
+        hold_funds(order)
+        self.client.force_login(self.andi)
+        response = self.client.get(self.url)
+        self.assertContains(response, f"Pesanan #{order.pk}")
+        self.assertContains(response, "Dana ditahan")

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Mutasi saldo{% endblock %}
+{% block content %}
+<h1>Mutasi saldo</h1>
+
+<p>Saldo kamu sekarang: <strong>Rp {{ request.user.saldo|intcomma }}</strong></p>
+
+<table>
+  <tr>
+    <th>Tanggal</th>
+    <th>Jenis</th>
+    <th>Pesanan</th>
+    <th>Jumlah</th>
+  </tr>
+  {% for t in transactions %}
+    <tr>
+      <td>{{ t.created_at|date:"d M Y H:i" }}</td>
+      <td><span class="badge bg-slate-100 text-slate-800">{{ t.get_type_display }}</span></td>
+      <td>{% if t.order_id %}Pesanan #{{ t.order_id }}{% else %}-{% endif %}</td>
+      <td>
+        {% if t.type == "HOLD" %}
+          <span class="text-red-700">&minus; Rp {{ t.amount|intcomma }}</span>
+        {% else %}
+          <span class="text-green-700">+ Rp {{ t.amount|intcomma }}</span>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4">Belum ada transaksi.</td></tr>
+  {% endfor %}
+</table>
+
+<p class="mt-2 text-sm text-slate-600">Menampilkan maksimal {{ limit }} transaksi terbaru.</p>
+
+<div class="mt-4 flex flex-wrap gap-2">
+  <a href="{% url 'payments:topup_create' %}" class="btn-primary">Top-up saldo</a>
+  <a href="{% url 'payments:topup_history' %}" class="btn-ghost border border-slate-300">Riwayat top-up</a>
+  <a href="{% url 'orders:my_orders' %}" class="btn-ghost border border-slate-300">My Order</a>
+</div>
+{% endblock %}
