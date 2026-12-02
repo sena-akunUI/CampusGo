@@ -3,8 +3,8 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
-from django.db.models import Q
+from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 from payments.services import InsufficientBalance, hold_funds, refund_funds, release_funds
 
 from .forms import ListingForm
-from .models import Listing, Order
+from .models import Listing, Order, Review
 
 # Status yang dianggap "masih berjalan"; sisanya masuk riwayat.
 ONGOING = [
@@ -34,9 +34,14 @@ def listing_list(request):
         mode = Listing.Type.REQUEST
     q = request.GET.get("q", "").strip()
 
-    listings = Listing.objects.filter(
-        type=mode, status=Listing.Status.OPEN
-    ).select_related("creator")
+    listings = (
+        Listing.objects.filter(type=mode, status=Listing.Status.OPEN)
+        .select_related("creator")
+        .annotate(
+            avg_rating=Avg("creator__reviews_received__rating"),
+            n_reviews=Count("creator__reviews_received"),
+        )
+    )
     if q:
         listings = listings.filter(
             Q(origin__icontains=q) | Q(destination__icontains=q)
@@ -167,12 +172,50 @@ def order_action(request, pk, action):
 
 
 @login_required
+@require_POST
+def order_review(request, pk):
+    """Pemesan memberi ulasan (1-5 bintang) untuk penyedia setelah pesanan selesai."""
+    order = get_object_or_404(Order, pk=pk)
+    if request.user != order.requester:
+        raise PermissionDenied
+
+    if order.status != Order.Status.COMPLETED:
+        messages.error(request, "Ulasan hanya bisa diberikan setelah pesanan selesai.")
+        return redirect("orders:my_orders")
+
+    try:
+        rating = int(request.POST.get("rating", ""))
+    except (TypeError, ValueError):
+        rating = 0
+    if not 1 <= rating <= 5:
+        messages.error(request, "Pilih rating 1 sampai 5 bintang.")
+        return redirect("orders:my_orders")
+
+    comment = request.POST.get("comment", "").strip()[:200]
+    try:
+        with transaction.atomic():
+            Review.objects.create(
+                order=order,
+                reviewer=request.user,
+                reviewee=order.provider,
+                rating=rating,
+                comment=comment,
+            )
+    except IntegrityError:
+        messages.error(request, "Kamu sudah memberi ulasan untuk pesanan ini.")
+        return redirect("orders:my_orders")
+
+    messages.success(request, "Terima kasih, ulasanmu tersimpan.")
+    return redirect("orders:my_orders")
+
+
+@login_required
 def my_orders(request):
     orders = (
         Order.objects.filter(
             Q(requester=request.user) | Q(provider=request.user)
         )
-        .select_related("listing", "requester", "provider")
+        .select_related("listing", "requester", "provider", "review")
         .order_by("-created_at")
     )
     sections = [
@@ -182,5 +225,10 @@ def my_orders(request):
     return render(
         request,
         "orders/my_orders.html",
-        {"sections": sections, "eta_choices": ETA_CHOICES, "default_eta": DEFAULT_ETA},
+        {
+            "sections": sections,
+            "eta_choices": ETA_CHOICES,
+            "default_eta": DEFAULT_ETA,
+            "rating_choices": [5, 4, 3, 2, 1],
+        },
     )

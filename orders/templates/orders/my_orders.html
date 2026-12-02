@@ -66,6 +66,28 @@
                   {% csrf_token %}<button type="submit" class="btn-ghost border border-slate-300">Batalkan</button>
                 </form>
               {% endif %}
+              {% if o.status == "COMPLETED" %}
+                {% if o.review %}
+                  <div class="text-sm">
+                    <strong>{% if o.requester == request.user %}Ulasanmu{% else %}Ulasan dari pemesan{% endif %}:</strong>
+                    &#9733; {{ o.review.rating }}/5
+                    {% if o.review.comment %}<div class="text-slate-600">&ldquo;{{ o.review.comment }}&rdquo;</div>{% endif %}
+                  </div>
+                {% elif o.requester == request.user %}
+                  <form method="post" action="{% url 'orders:order_review' o.id %}" class="flex flex-wrap items-center gap-2">
+                    {% csrf_token %}
+                    <label for="rating-{{ o.id }}" class="sr-only">Rating</label>
+                    <select id="rating-{{ o.id }}" name="rating">
+                      {% for r in rating_choices %}
+                        <option value="{{ r }}">{{ r }} bintang</option>
+                      {% endfor %}
+                    </select>
+                    <label for="comment-{{ o.id }}" class="sr-only">Komentar</label>
+                    <input type="text" id="comment-{{ o.id }}" name="comment" maxlength="200" placeholder="Komentar (opsional)">
+                    <button type="submit" class="btn-primary">Beri ulasan</button>
+                  </form>
+                {% endif %}
+              {% endif %}
               <a href="{% url 'support:dispute_create' %}?order={{ o.id }}">Laporkan masalah</a>
             </div>
           </td>

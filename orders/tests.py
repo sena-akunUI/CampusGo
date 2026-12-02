@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from orders.models import Listing, Order
+from orders.models import Listing, Order, Review
 
 User = get_user_model()
 
@@ -138,3 +138,77 @@ class EstimasiTibaTests(TestCase):
         response = self.client.get(reverse("orders:my_orders"))
         self.assertContains(response, "Estimasi tiba")
         self.assertContains(response, "Depan Perpus")
+
+
+class ReviewTests(TestCase):
+    """Pemesan memberi ulasan untuk penyedia setelah pesanan selesai."""
+
+    def setUp(self):
+        self.pemesan = User.objects.create_user(
+            "pemesan", email="p@example.com", password="x", saldo=10000
+        )
+        self.penyedia = User.objects.create_user(
+            "penyedia", email="q@example.com", password="x"
+        )
+        self.listing = Listing.objects.create(
+            creator=self.penyedia,
+            type=Listing.Type.JASTIP,
+            origin="A",
+            destination="B",
+            description="Slot jastip",
+            fee=3000,
+        )
+        self.order = self.buat_order(Order.Status.COMPLETED)
+
+    def buat_order(self, status):
+        return Order.objects.create(
+            listing=self.listing,
+            requester=self.pemesan,
+            provider=self.penyedia,
+            amount=3000,
+            status=status,
+        )
+
+    def ulas(self, user, order, data):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse("orders:order_review", args=[order.pk]), data
+        )
+
+    def test_pemesan_bisa_memberi_ulasan(self):
+        self.ulas(self.pemesan, self.order, {"rating": "5", "comment": "Cepat!"})
+        review = Review.objects.get(order=self.order)
+        self.assertEqual(review.rating, 5)
+        self.assertEqual(review.comment, "Cepat!")
+        self.assertEqual(review.reviewer, self.pemesan)
+        self.assertEqual(review.reviewee, self.penyedia)
+
+    def test_penyedia_tidak_boleh_mengulas(self):
+        response = self.ulas(self.penyedia, self.order, {"rating": "5"})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Review.objects.exists())
+
+    def test_pesanan_belum_selesai_tidak_bisa_diulas(self):
+        order = self.buat_order(Order.Status.ON_DELIVERY)
+        self.ulas(self.pemesan, order, {"rating": "5"})
+        self.assertFalse(Review.objects.filter(order=order).exists())
+
+    def test_ulasan_ganda_ditolak(self):
+        self.ulas(self.pemesan, self.order, {"rating": "5"})
+        self.ulas(self.pemesan, self.order, {"rating": "1"})
+        self.assertEqual(Review.objects.filter(order=self.order).count(), 1)
+        self.assertEqual(Review.objects.get(order=self.order).rating, 5)
+
+    def test_rating_tidak_valid_ditolak(self):
+        for nilai in ("0", "6", "abc", ""):
+            self.ulas(self.pemesan, self.order, {"rating": nilai})
+        self.assertFalse(Review.objects.exists())
+
+    def test_rata_rata_rating_dihitung_di_papan_jastip(self):
+        kedua = self.buat_order(Order.Status.COMPLETED)
+        self.ulas(self.pemesan, self.order, {"rating": "5"})
+        self.ulas(self.pemesan, kedua, {"rating": "4"})
+        response = self.client.get(reverse("orders:listing_list") + "?mode=JASTIP")
+        listing = response.context["listings"][0]
+        self.assertEqual(listing.n_reviews, 2)
+        self.assertEqual(listing.avg_rating, 4.5)
