@@ -67,6 +67,18 @@ manage.py
 requirements.txt
 ```
 
+## Cara akses website untuk umum (Users)
+
+CampusGo telah di deploy melalui Vercel dan dapat diakses secara langsung melalui tautan berikut:
+
+**[akses CampusGo](https://campusgo-one-pi.vercel.app/)**
+
+### Cara mengakses
+
+1. Buka website melalui tautan di atas
+2. Daftar akun baru atau masuk menggunakan akun yang sudah terdaftar
+3. Jelajahi dan gunakan berbagai fitur yang tersedia pada CampusGo 
+
 ## Cara menjalankan di komputer sendiri (Windows)
 
 1. Clone repositori dan masuk ke foldernya:
