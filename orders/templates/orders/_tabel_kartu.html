@@ -1,0 +1,37 @@
+<style>
+  /* Tabel jadi kartu bertumpuk di layar sempit (HP). Di layar lebar tetap tabel biasa.
+     Dipakai dengan: <div class="tabel-kartu"><table>...</table></div>
+     Sel berlabel: <td data-label="Upah">. Sel judul: class="judul". Sel tombol: class="aksi". */
+  @media (max-width: 40rem) {
+    .tabel-kartu table {
+      display: block; border: 0; background: transparent;
+      box-shadow: none; overflow: visible;
+    }
+    .tabel-kartu tbody { display: block; }
+    .tabel-kartu tr:first-child { display: none; }  /* baris judul kolom disembunyikan */
+    .tabel-kartu tr {
+      display: block; margin-bottom: 0.75rem; padding: 0.5rem 0.75rem;
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+    }
+    .tabel-kartu td {
+      display: flex; align-items: baseline; gap: 0.75rem;
+      padding: 0.35rem 0; border: 0;
+    }
+    .tabel-kartu td[data-label]::before {
+      content: attr(data-label); flex: 0 0 5.5rem;
+      font-size: 0.75rem; font-weight: 600; color: #64748b;
+    }
+    .tabel-kartu td.judul {
+      display: block; font-size: 1rem; font-weight: 700; color: #0f172a;
+    }
+    .tabel-kartu td.aksi {
+      display: block; margin-top: 0.35rem; padding-top: 0.6rem;
+      border-top: 1px solid #f1f5f9;
+    }
+    .tabel-kartu td.aksi form,
+    .tabel-kartu td.aksi button,
+    .tabel-kartu td.aksi select,
+    .tabel-kartu td.aksi input[type=text] { width: 100%; }
+  }
+</style>
