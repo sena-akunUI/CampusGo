@@ -1,99 +1,104 @@
 {% extends "base.html" %}
 {% load humanize %}
 {% block title %}My Order{% endblock %}
+{% block extra_head %}{% include "orders/_tabel_kartu.html" %}{% endblock %}
 {% block content %}
 <h1>My Order</h1>
 
 {% for title, orders in sections %}
   <h2>{{ title }}</h2>
   {% if orders %}
-    <table>
-      <tr>
-        <th>No</th>
-        <th>Peran</th>
-        <th>Rute</th>
-        <th>Jenis</th>
-        <th>Jumlah</th>
-        <th>Status</th>
-        <th>Dibuat</th>
-        <th>Aksi</th>
-      </tr>
-      {% for o in orders %}
+    <div class="tabel-kartu">
+      <table>
         <tr>
-          <td>{{ o.id }}</td>
-          <td>{% if o.requester == request.user %}Pemesan{% else %}Penyedia{% endif %}</td>
-          <td>{{ o.listing.origin }} &rarr; {{ o.listing.destination }}</td>
-          <td>{{ o.listing.get_type_display }}</td>
-          <td>Rp {{ o.amount|floatformat:0|intcomma }}</td>
-          <td>
-            <span class="badge bg-slate-100 text-slate-800">{{ o.get_status_display }}</span>
-            {% if o.status == "ON_DELIVERY" and o.estimated_arrival %}
-              <div class="mt-1 text-sm">
-                Estimasi tiba {{ o.estimated_arrival|date:"H:i" }}
-                {% if o.is_late %}
-                  <span class="badge bg-red-100 text-red-800">Terlambat</span>
+          <th>No</th>
+          <th>Peran</th>
+          <th>Rute</th>
+          <th>Jenis</th>
+          <th>Jumlah</th>
+          <th>Status</th>
+          <th>Dibuat</th>
+          <th>Aksi</th>
+        </tr>
+        {% for o in orders %}
+          <tr>
+            <td data-label="No">{{ o.id }}</td>
+            <td data-label="Peran">{% if o.requester == request.user %}Pemesan{% else %}Penyedia{% endif %}</td>
+            <td class="judul">{{ o.listing.origin }} &rarr; {{ o.listing.destination }}</td>
+            <td data-label="Jenis">{{ o.listing.get_type_display }}</td>
+            <td data-label="Jumlah">Rp {{ o.amount|floatformat:0|intcomma }}</td>
+            <td data-label="Status">
+              <div>
+                <span class="badge bg-slate-100 text-slate-800">{{ o.get_status_display }}</span>
+                {% if o.status == "ON_DELIVERY" and o.estimated_arrival %}
+                  <div class="mt-1 text-sm">
+                    Estimasi tiba {{ o.estimated_arrival|date:"H:i" }}
+                    {% if o.is_late %}
+                      <span class="badge bg-red-100 text-red-800">Terlambat</span>
+                    {% endif %}
+                  </div>
+                  {% if o.location_note %}
+                    <div class="text-sm text-slate-600">Posisi: {{ o.location_note }}</div>
+                  {% endif %}
                 {% endif %}
               </div>
-              {% if o.location_note %}
-                <div class="text-sm text-slate-600">Posisi: {{ o.location_note }}</div>
-              {% endif %}
-            {% endif %}
-          </td>
-          <td>{{ o.created_at|date:"d M Y H:i" }}</td>
-          <td>
-            <div class="flex flex-wrap items-center gap-2">
-              {% if o.provider == request.user and o.status == "ACCEPTED" %}
-                <form method="post" action="{% url 'orders:order_action' o.id 'mulai' %}" class="flex flex-wrap items-center gap-2">
-                  {% csrf_token %}
-                  <label for="eta-{{ o.id }}" class="sr-only">Estimasi tiba</label>
-                  <select id="eta-{{ o.id }}" name="eta_minutes">
-                    {% for m in eta_choices %}
-                      <option value="{{ m }}"{% if m == default_eta %} selected{% endif %}>{{ m }} menit</option>
-                    {% endfor %}
-                  </select>
-                  <label for="note-{{ o.id }}" class="sr-only">Posisi saat ini</label>
-                  <input type="text" id="note-{{ o.id }}" name="location_note" maxlength="100" placeholder="Posisi sekarang (opsional)">
-                  <button type="submit" class="btn-primary">Mulai antar</button>
-                </form>
-              {% endif %}
-              {% if o.requester == request.user and o.status == "ON_DELIVERY" %}
-                <form method="post" action="{% url 'orders:order_action' o.id 'selesai' %}">
-                  {% csrf_token %}<button type="submit" class="btn-primary">Selesai</button>
-                </form>
-              {% endif %}
-              {% if o.status == "PENDING" or o.status == "ACCEPTED" %}
-                <form method="post" action="{% url 'orders:order_action' o.id 'batal' %}">
-                  {% csrf_token %}<button type="submit" class="btn-ghost border border-slate-300">Batalkan</button>
-                </form>
-              {% endif %}
-              {% if o.status == "COMPLETED" %}
-                {% if o.review %}
-                  <div class="text-sm">
-                    <strong>{% if o.requester == request.user %}Ulasanmu{% else %}Ulasan dari pemesan{% endif %}:</strong>
-                    &#9733; {{ o.review.rating }}/5
-                    {% if o.review.comment %}<div class="text-slate-600">&ldquo;{{ o.review.comment }}&rdquo;</div>{% endif %}
-                  </div>
-                {% elif o.requester == request.user %}
-                  <form method="post" action="{% url 'orders:order_review' o.id %}" class="flex flex-wrap items-center gap-2">
+            </td>
+            <td data-label="Dibuat">{{ o.created_at|date:"d M Y H:i" }}</td>
+            <td class="aksi">
+              <div class="flex flex-wrap items-center gap-2">
+                {% if o.provider == request.user and o.status == "ACCEPTED" %}
+                  <form method="post" action="{% url 'orders:order_action' o.id 'mulai' %}" class="flex flex-wrap items-center gap-2">
                     {% csrf_token %}
-                    <label for="rating-{{ o.id }}" class="sr-only">Rating</label>
-                    <select id="rating-{{ o.id }}" name="rating">
-                      {% for r in rating_choices %}
-                        <option value="{{ r }}">{{ r }} bintang</option>
+                    <label for="eta-{{ o.id }}" class="sr-only">Estimasi tiba</label>
+                    <select id="eta-{{ o.id }}" name="eta_minutes">
+                      {% for m in eta_choices %}
+                        <option value="{{ m }}"{% if m == default_eta %} selected{% endif %}>{{ m }} menit</option>
                       {% endfor %}
                     </select>
-                    <label for="comment-{{ o.id }}" class="sr-only">Komentar</label>
-                    <input type="text" id="comment-{{ o.id }}" name="comment" maxlength="200" placeholder="Komentar (opsional)">
-                    <button type="submit" class="btn-primary">Beri ulasan</button>
+                    <label for="note-{{ o.id }}" class="sr-only">Posisi saat ini</label>
+                    <input type="text" id="note-{{ o.id }}" name="location_note" maxlength="100" placeholder="Posisi sekarang (opsional)">
+                    <button type="submit" class="btn-primary">Mulai antar</button>
                   </form>
                 {% endif %}
-              {% endif %}
-              <a href="{% url 'support:dispute_create' %}?order={{ o.id }}">Laporkan masalah</a>
-            </div>
-          </td>
-        </tr>
-      {% endfor %}
-    </table>
+                {% if o.requester == request.user and o.status == "ON_DELIVERY" %}
+                  <form method="post" action="{% url 'orders:order_action' o.id 'selesai' %}">
+                    {% csrf_token %}<button type="submit" class="btn-primary">Selesai</button>
+                  </form>
+                {% endif %}
+                {% if o.status == "PENDING" or o.status == "ACCEPTED" %}
+                  <form method="post" action="{% url 'orders:order_action' o.id 'batal' %}">
+                    {% csrf_token %}<button type="submit" class="btn-ghost border border-slate-300">Batalkan</button>
+                  </form>
+                {% endif %}
+                {% if o.status == "COMPLETED" %}
+                  {% if o.review %}
+                    <div class="text-sm">
+                      <strong>{% if o.requester == request.user %}Ulasanmu{% else %}Ulasan dari pemesan{% endif %}:</strong>
+                      &#9733; {{ o.review.rating }}/5
+                      {% if o.review.comment %}<div class="text-slate-600">&ldquo;{{ o.review.comment }}&rdquo;</div>{% endif %}
+                    </div>
+                  {% elif o.requester == request.user %}
+                    <form method="post" action="{% url 'orders:order_review' o.id %}" class="flex flex-wrap items-center gap-2">
+                      {% csrf_token %}
+                      <label for="rating-{{ o.id }}" class="sr-only">Rating</label>
+                      <select id="rating-{{ o.id }}" name="rating">
+                        {% for r in rating_choices %}
+                          <option value="{{ r }}">{{ r }} bintang</option>
+                        {% endfor %}
+                      </select>
+                      <label for="comment-{{ o.id }}" class="sr-only">Komentar</label>
+                      <input type="text" id="comment-{{ o.id }}" name="comment" maxlength="200" placeholder="Komentar (opsional)">
+                      <button type="submit" class="btn-primary">Beri ulasan</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+                <a href="{% url 'support:dispute_create' %}?order={{ o.id }}">Laporkan masalah</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
   {% else %}
     <p>Belum ada.</p>
   {% endif %}

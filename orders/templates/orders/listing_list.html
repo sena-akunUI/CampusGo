@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load humanize %}
 {% block title %}Papan{% endblock %}
+{% block extra_head %}{% include "orders/_tabel_kartu.html" %}{% endblock %}
 {% block content %}
 <h1>Papan CampusGO</h1>
 
@@ -24,45 +25,47 @@
 </search>
 
 {% if listings %}
-  <table>
-    <tr>
-      <th>Rute</th>
-      <th>Deskripsi</th>
-      <th>Upah</th>
-      <th>Dibuat oleh</th>
-      {% if mode == "JASTIP" %}<th>Rating</th>{% endif %}
-      <th>Waktu</th>
-      <th>Aksi</th>
-    </tr>
-    {% for l in listings %}
+  <div class="tabel-kartu">
+    <table>
       <tr>
-        <td>{{ l.origin }} &rarr; {{ l.destination }}</td>
-        <td>{{ l.description }}</td>
-        <td>Rp {{ l.fee|floatformat:0|intcomma }}</td>
-        <td>{{ l.creator }}</td>
-        {% if mode == "JASTIP" %}
-          <td>
-            {% if l.n_reviews %}
-              &#9733; {{ l.avg_rating|floatformat:1 }} ({{ l.n_reviews }})
+        <th>Rute</th>
+        <th>Deskripsi</th>
+        <th>Upah</th>
+        <th>Dibuat oleh</th>
+        {% if mode == "JASTIP" %}<th>Rating</th>{% endif %}
+        <th>Waktu</th>
+        <th>Aksi</th>
+      </tr>
+      {% for l in listings %}
+        <tr>
+          <td class="judul">{{ l.origin }} &rarr; {{ l.destination }}</td>
+          <td>{{ l.description }}</td>
+          <td data-label="Upah">Rp {{ l.fee|floatformat:0|intcomma }}</td>
+          <td data-label="Dibuat oleh">{{ l.creator }}</td>
+          {% if mode == "JASTIP" %}
+            <td data-label="Rating">
+              {% if l.n_reviews %}
+                &#9733; {{ l.avg_rating|floatformat:1 }} ({{ l.n_reviews }})
+              {% else %}
+                <span class="text-slate-500">Belum ada ulasan</span>
+              {% endif %}
+            </td>
+          {% endif %}
+          <td data-label="Waktu">{{ l.created_at|date:"d M Y H:i" }}</td>
+          <td class="aksi">
+            {% if l.creator == request.user %}
+              <span class="badge bg-slate-100 text-slate-800">Postinganmu</span>
             {% else %}
-              <span class="text-slate-500">Belum ada ulasan</span>
+              <form method="post" action="{% url 'orders:listing_take' l.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-primary">{% if mode == "REQUEST" %}Ambil{% else %}Titip{% endif %}</button>
+              </form>
             {% endif %}
           </td>
-        {% endif %}
-        <td>{{ l.created_at|date:"d M Y H:i" }}</td>
-        <td>
-          {% if l.creator == request.user %}
-            <span class="badge bg-slate-100 text-slate-800">Postinganmu</span>
-          {% else %}
-            <form method="post" action="{% url 'orders:listing_take' l.id %}">
-              {% csrf_token %}
-              <button type="submit" class="btn-primary">{% if mode == "REQUEST" %}Ambil{% else %}Titip{% endif %}</button>
-            </form>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-  </table>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
 {% else %}
   <p>Belum ada postingan{% if q %} untuk "{{ q }}"{% endif %}.</p>
 {% endif %}
