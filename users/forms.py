@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from .models import FACULTY_CHOICES
 
 User = get_user_model()
 
@@ -47,7 +48,6 @@ class RegisterForm(FullNameMixin, UserCreationForm):
                 attrs={"autocomplete": "username", "enterkeyhint": "next", **IDENTIFIER_ATTRS}
             ),
             "email": forms.EmailInput(attrs={"autocomplete": "email", "enterkeyhint": "next"}),
-            "faculty": forms.TextInput(attrs={"autocomplete": "off", "enterkeyhint": "next"}),
             "phone_number": forms.TextInput(
                 attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel", "enterkeyhint": "next"}
             ),
@@ -61,6 +61,7 @@ class RegisterForm(FullNameMixin, UserCreationForm):
         self.fields["password1"].label = "Password"
         self.fields["password1"].widget.attrs.update(enterkeyhint="next")
         self.fields["phone_number"].widget.attrs["enterkeyhint"] = "done"
+        self.fields["faculty"].choices = [("", "Pilih fakultas")] + FACULTY_CHOICES
 
     def _post_clean(self):
         super()._post_clean()

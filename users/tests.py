@@ -115,7 +115,7 @@ class AuthPagesTests(TestCase):
             "username": "budi",
             "email": "budi@example.com",
             "password1": "SangatRahasia123!",
-            "faculty": "Teknik",
+            "faculty": "FT",
         })
         self.assertRedirects(response, "/orders/")
         budi = User.objects.get(username="budi")
