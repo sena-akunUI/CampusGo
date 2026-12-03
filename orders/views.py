@@ -13,6 +13,7 @@ from payments.services import InsufficientBalance, hold_funds, refund_funds, rel
 
 from .forms import ListingForm
 from .models import Listing, Order, Review
+from .services import accept_timeout_minutes, expire_stale_orders
 
 # Status yang dianggap "masih berjalan"; sisanya masuk riwayat.
 ONGOING = [
@@ -29,6 +30,7 @@ DEFAULT_ETA = 15
 
 def listing_list(request):
     """Papan utama: dua mode (Request / Jastip) dengan pencarian lokasi."""
+    expire_stale_orders()  # bersihkan pesanan yang lewat batas waktu
     mode = request.GET.get("mode", Listing.Type.REQUEST)
     if mode not in Listing.Type.values:
         mode = Listing.Type.REQUEST
@@ -211,6 +213,13 @@ def order_review(request, pk):
 
 @login_required
 def my_orders(request):
+    for order in expire_stale_orders():
+        if request.user in (order.requester, order.provider):
+            messages.warning(
+                request,
+                f"Pesanan #{order.pk} dibatalkan otomatis karena belum diantar "
+                f"dalam {accept_timeout_minutes()} menit. Dana dikembalikan ke pemesan.",
+            )
     orders = (
         Order.objects.filter(
             Q(requester=request.user) | Q(provider=request.user)
