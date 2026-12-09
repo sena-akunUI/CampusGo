@@ -7,6 +7,11 @@ Dibangun dengan **Django 5.2**, database SQLite untuk pengembangan, dan Tailwind
 ## Link
 
 - Repositori: https://github.com/sena-akunUI/CampusGo
+- Aplikasi (Vercel): https://campusgo-one-pi.vercel.app/
+
+## Latar belakang
+
+Titip beli ke teman yang kebetulan lewat kantin atau fakultas lain biasanya lewat grup chat. Pesanan tenggelam di antara pesan lain, uang harus ditransfer lebih dulu, dan jika barang tidak sampai tidak ada pihak yang bisa menengahi. CampusGo merapikan alur itu: postingan di satu papan, dana ditahan sistem sampai barang diterima, dan admin menengahi jika ada masalah. Penyedia jastip juga mendapat penghasilan tambahan dari upah.
 
 ## Fitur
 
@@ -27,6 +32,34 @@ Dibangun dengan **Django 5.2**, database SQLite untuk pengembangan, dan Tailwind
 | Mediasi admin | Admin menyelesaikan laporan dengan **refund** ke pemesan, **meneruskan dana** ke penyedia, atau **menolak laporan** | Selesai |
 | Panel admin | Mengelola pengguna, postingan, pesanan, ulasan, top-up, transaksi, dan laporan | Selesai |
 | Tampilan HP | Tabel Papan dan My Order berubah menjadi kartu di layar sempit (di bawah 640px), tombol dan form tersusun ke bawah | Selesai |
+
+## Arsitektur singkat
+
+Proyek dibagi menjadi empat app Django. Aturan yang menyangkut uang dan status pesanan tidak ditaruh di `views.py`, melainkan dikumpulkan di berkas `services.py`, sehingga mudah dipakai ulang dan dites.
+
+```
+Browser  ->  views.py  ->  services.py  ->  models.py  ->  database
+              (alur halaman)   (aturan dana dan status)   (data)
+```
+
+| App | Tugas | Logika utama |
+|---|---|---|
+| `users` | Akun, login, saldo | Model `User` kustom |
+| `orders` | Postingan, pesanan, ulasan | `orders/services.py` (`expire_stale_orders`) |
+| `payments` | Top-up, mutasi, escrow | `payments/services.py` (`hold_funds`, `release_funds`, `refund_funds`, `approve_topup`) |
+| `support` | Laporan masalah, mediasi admin | `support/services.py` (`resolve_dispute`, `reject_dispute`) |
+
+Status pesanan: `PENDING`, `ACCEPTED` (Diterima), `ON_DELIVERY` (Dalam perjalanan), `COMPLETED` (Selesai), `DISPUTED` (Bermasalah), dan `CANCELLED` (Dibatalkan).
+
+## Hal baru di luar materi kelas
+
+- **Framework Django 5.2**: routing, ORM, autentikasi, dan form dipakai sebagai kerangka seluruh aplikasi.
+- **Django Admin yang dikustomisasi**: admin menyetujui top-up dan memediasi laporan lewat aksi khusus (refund, teruskan dana, tolak laporan).
+- **Transaksi database atomik**: `transaction.atomic` dan `select_for_update` mengunci baris saldo dan pesanan, sehingga dana tidak bisa terpotong atau dikembalikan dua kali meski dua proses berjalan bersamaan. Fungsi escrow juga idempoten, jadi aman dipanggil berulang.
+- **Pengecekan batal otomatis tanpa proses terjadwal**: dipicu saat halaman dibuka, karena deploy di Vercel tidak mendukung background job.
+- **Pengujian otomatis**: 61 tes memakai kerangka tes Django.
+- **Deploy**: Vercel dengan PostgreSQL lewat `DATABASE_URL`, dan WhiteNoise untuk berkas statis.
+- **Tampilan responsif**: Tailwind CSS v4 dengan tata letak kartu untuk layar HP.
 
 ## Alur dana (escrow)
 
@@ -49,7 +82,7 @@ python manage.py expire_orders
 ## Teknologi
 
 - Python 3 dan Django 5.2
-- SQLite (pengembangan), PostgreSQL siap dipakai lewat `psycopg2-binary`
+- SQLite (pengembangan), PostgreSQL lewat `psycopg2-binary` (deploy)
 - Pillow (unggah gambar bukti transfer)
 - Tailwind CSS v4 via CDN dan font Plus Jakarta Sans
 - Gunicorn dan WhiteNoise
@@ -77,7 +110,7 @@ CampusGo telah di deploy melalui Vercel dan dapat diakses secara langsung melalu
 
 1. Buka website melalui tautan di atas
 2. Daftar akun baru atau masuk menggunakan akun yang sudah terdaftar
-3. Jelajahi dan gunakan berbagai fitur yang tersedia pada CampusGo 
+3. Jelajahi dan gunakan berbagai fitur yang tersedia pada CampusGo
 
 ## Cara menjalankan di komputer sendiri (Windows)
 
@@ -154,12 +187,14 @@ Ada 61 tes yang mencakup akun, escrow dan top-up, mutasi saldo, alur pesanan, es
 
 ## Pembagian tugas (Kelompok 17)
 
-| Anggota | Bagian |
-|---|---|
-| Sena | App `users`, template dasar, login, deploy |
-| Tito | App `payments`: model top-up dan transaksi, halaman top-up |
-| Zaki | App `orders` (rancangan awal) |
-| Kezia | App `support` dan Django Admin, escrow dan mediasi, app `orders` (estimasi tiba, rating dan ulasan, batal otomatis), mutasi saldo, tampilan HP dan QA, README |
+| Anggota | Akun GitHub | Bagian |
+|---|---|---|
+| Sena | `sena-akunUI` | App `users`, template dasar, login, deploy |
+| Tito | `ian-ui11` | App `payments`: model top-up dan transaksi, halaman top-up |
+| Kezia | `keziaadestiny` | App `support` dan Django Admin, escrow dan mediasi, app `orders` (estimasi tiba, rating dan ulasan, batal otomatis), mutasi saldo, tampilan HP dan QA, README |
+| Zaki | | Anggota kelompok |
+
+Riwayat kontribusi lengkap bisa dilihat di tab **Commits** repositori ini.
 
 ## Catatan pengembangan
 
